@@ -184,6 +184,71 @@ TEST(parse_tz, corrupt_abbr_idx_out_of_range)
 	LONGS_EQUAL(TIMELIB_ERROR_CORRUPT_COUNTS, error);
 }
 
+TEST(parse_tz, corrupt_32bit_timecnt_too_large)
+{
+	const timelib_tzdb_index_entry index[1] = {
+		{ (char*) "dummy", 0 }
+	};
+	/* 32-bit header declares timecnt=0x01000000, skipping far past the buffer. */
+	const unsigned char data[] = {
+		'P', 'H', 'P', '2', 0, 'X', 'X', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1
+	};
+	const timelib_tzdb corrupt_tzdb = { "1", 1, index, data };
+
+	int error;
+	timelib_tzinfo *tzi = timelib_parse_tzfile("dummy", &corrupt_tzdb, &error);
+	CHECK(tzi == NULL);
+	LONGS_EQUAL(TIMELIB_ERROR_CORRUPT_COUNTS, error);
+}
+
+TEST(parse_tz, corrupt_64bit_timecnt_too_large)
+{
+	const timelib_tzdb_index_entry index[1] = {
+		{ (char*) "dummy", 0 }
+	};
+	/* 64-bit header declares timecnt=10000000, copying far past the buffer. */
+	const unsigned char data[] = {
+		'P', 'H', 'P', '2', 0, 'X', 'X', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		'T', 'Z', 'i', 'f', '2',
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x98, 0x96, 0x80, 0, 0, 0, 1, 0, 0, 0, 1
+	};
+	const timelib_tzdb corrupt_tzdb = { "1", 1, index, data };
+
+	int error;
+	timelib_tzinfo *tzi = timelib_parse_tzfile("dummy", &corrupt_tzdb, &error);
+	CHECK(tzi == NULL);
+	LONGS_EQUAL(TIMELIB_ERROR_CORRUPT_COUNTS, error);
+}
+
+TEST(parse_tz, corrupt_transition_type_out_of_range)
+{
+	const timelib_tzdb_index_entry index[1] = {
+		{ (char*) "dummy", 0 }
+	};
+	/* The single transition references type 1 while typecnt=1, which would read
+	 * past tz->type on lookup. */
+	const unsigned char data[] = {
+		'P', 'H', 'P', '2', 0, 'X', 'X', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		'T', 'Z', 'i', 'f', '2',
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		1,
+		0, 0, 0, 0, 0, 0,
+		0
+	};
+	const timelib_tzdb corrupt_tzdb = { "1", 1, index, data };
+
+	int error;
+	timelib_tzinfo *tzi = timelib_parse_tzfile("dummy", &corrupt_tzdb, &error);
+	CHECK(tzi == NULL);
+	LONGS_EQUAL(TIMELIB_ERROR_CORRUPT_COUNTS, error);
+}
+
 TEST(parse_tz, parentheses)
 {
 	timelib_time *t = timelib_time_ctor();
